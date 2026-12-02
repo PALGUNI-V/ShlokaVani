@@ -13,6 +13,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 python main.py
 ```
+Install FFmpeg separately and ensure it is on PATH before analyzing audio.
 
 **Frontend**
 ```bash

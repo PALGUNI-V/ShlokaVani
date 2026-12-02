@@ -34,6 +34,13 @@
 - Node.js 18+
 - Python 3.9+
 - Git
+- FFmpeg (required for audio analysis)
+
+On Windows, install FFmpeg from PowerShell:
+```powershell
+winget install --id Gyan.FFmpeg.Shared --exact
+```
+Close and reopen PowerShell, then verify it is available with `ffmpeg -version`.
 
 ### 1. Clone your fork
 ```bash

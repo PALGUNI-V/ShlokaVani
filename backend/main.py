@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 import subprocess
 import sys
 import uuid
@@ -8,7 +9,7 @@ from typing import Any, Optional
 # Ensure local imports work reliably
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI, UploadFile, File, Form
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import torch
@@ -435,6 +436,12 @@ async def analyze_audio(
 
     if not reference_text:
         return {"error": "shloka_text cannot be empty"}
+
+    if shutil.which("ffmpeg") is None:
+        raise HTTPException(
+            status_code=503,
+            detail="FFmpeg is required for audio analysis. Install FFmpeg, add it to PATH, then restart the backend.",
+        )
         
     # 1. Save temp file
     temp_dir = "temp_uploads"
