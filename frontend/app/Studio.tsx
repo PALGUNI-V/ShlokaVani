@@ -362,6 +362,20 @@ export default function Studio() {
     }, [searchParams]);
 
     const startRecording = async () => {
+        if (
+            typeof navigator === 'undefined' ||
+            !window.isSecureContext ||
+            !navigator.mediaDevices?.getUserMedia
+        ) {
+            setAudioError('Microphone access requires HTTPS or localhost. Open this app on a secure connection and try again.');
+            return;
+        }
+
+        if (typeof MediaRecorder === 'undefined') {
+            setAudioError('Audio recording is not supported by this browser. Try a current version of Chrome, Edge, or Firefox.');
+            return;
+        }
+
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             mediaRecorder.current = new MediaRecorder(stream);
@@ -396,7 +410,14 @@ export default function Studio() {
             setAudioError(null);
         } catch (err) {
             console.error("Error accessing microphone:", err);
-            setAudioError("Unable to access microphone. Please check your permissions.");
+            const errorName = err instanceof Error ? err.name : '';
+            if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
+                setAudioError('Microphone permission was denied. Allow microphone access in your browser settings, then try again.');
+            } else if (errorName === 'NotFoundError') {
+                setAudioError('No microphone was found. Connect a microphone and try again.');
+            } else {
+                setAudioError('Unable to access microphone. Check your browser permissions and try again.');
+            }
         }
     };
 
@@ -1017,7 +1038,7 @@ export default function Studio() {
                                                     <p className="mt-2 text-[10px] uppercase tracking-[0.24em] text-primary/70">
                                                         {shloka.reference}
                                                     </p>
-                                                    {shloka.audioUrl || shloka.audioReferenceUrl ? (
+                                                    {shloka.audioUrl || shloka.audioEmbedUrl || shloka.audioReferenceUrl ? (
                                                         <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-gold-400/80">
                                                             Reference audio available
                                                         </p>
@@ -1272,6 +1293,19 @@ export default function Studio() {
                                         </div>
                                     </div>
 
+                                    {selectedShloka.audioEmbedUrl ? (
+                                        <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-black/20">
+                                            <iframe
+                                                src={selectedShloka.audioEmbedUrl}
+                                                title={`Reference chant: ${selectedShloka.title}`}
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                referrerPolicy="strict-origin-when-cross-origin"
+                                                allowFullScreen
+                                                className="aspect-video w-full"
+                                            />
+                                        </div>
+                                    ) : null}
+
                                     {audioError && (
                                         <motion.div
                                             initial={{ opacity: 0, y: 10 }}
@@ -1283,7 +1317,7 @@ export default function Studio() {
                                         </motion.div>
                                     )}
 
-                                    {!selectedShloka.audioUrl && selectedShloka.audioReferenceUrl ? (
+                                    {!selectedShloka.audioUrl && !selectedShloka.audioEmbedUrl && selectedShloka.audioReferenceUrl ? (
                                         <div className="rounded-2xl border border-gold-500/15 bg-gold-500/5 px-4 py-3 text-center text-xs leading-6 text-muted-foreground">
                                             This shloka uses an external reference-audio page instead of built-in playback. Use <span className="text-gold-300">Open source</span> to hear the guided chant.
                                         </div>

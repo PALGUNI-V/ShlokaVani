@@ -7,6 +7,7 @@ export interface Shloka {
     transliteration: string;
     meaning: string;
     audioUrl?: string;
+    audioEmbedUrl?: string;
     audioReferenceUrl?: string;
     audioSourceName?: string;
 }
@@ -56,6 +57,7 @@ const SHLOKA_AUDIO_REFERENCES: Record<
     string,
     {
         audioUrl?: string;
+        audioEmbedUrl?: string;
         audioReferenceUrl?: string;
         audioSourceName: string;
     }
@@ -77,8 +79,9 @@ const SHLOKA_AUDIO_REFERENCES: Record<
         audioSourceName: "Narayanashrama Tapovanam",
     },
     "sarve-bhavantu": {
-        audioReferenceUrl: "https://shlokam.org/shloka/sarve-bhavanthu-sukhinah-xdPz.htm",
-        audioSourceName: "Shlokam",
+        audioEmbedUrl: "https://www.youtube.com/embed/mnoKpKr-rc4",
+        audioReferenceUrl: "https://www.bhaktibharat.com/mantra/om-sarve-bhavantu-sukhinaha",
+        audioSourceName: "BhaktiBharat",
     },
     "gita-4-7": {
         audioReferenceUrl: "https://www.holy-bhagavad-gita.org/chapter/4/verse/7/en/",
@@ -550,9 +553,14 @@ export const SHLOKAS: Shloka[] = EXPANDED_SHLOKAS.map((shloka) => ({
             directReference?.audioUrl ??
             baseReference?.audioUrl ??
             (shloka.audioUrl && /^https?:\/\//.test(shloka.audioUrl) ? shloka.audioUrl : undefined);
+        const resolvedAudioEmbedUrl =
+            directReference?.audioEmbedUrl ??
+            baseReference?.audioEmbedUrl ??
+            shloka.audioEmbedUrl;
 
         return {
             audioUrl: resolvedAudioUrl,
+            audioEmbedUrl: resolvedAudioEmbedUrl,
             audioReferenceUrl: resolvedAudioReferenceUrl,
             audioSourceName: resolvedAudioSourceName,
         };
