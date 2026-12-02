@@ -25,7 +25,7 @@ interface AnalysisError {
     description: string;
     ref_ph: string | null;
     hyp_ph: string | null;
-    ref_idx: number;
+    ref_idx: number | null;
 }
 
 interface WordFeedback {
@@ -64,6 +64,31 @@ interface PronunciationResult {
     score: number;
     analysis: AnalysisResult;
     transcript?: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function isAnalysisError(value: unknown): value is AnalysisError {
+    if (!isRecord(value)) return false;
+    return (
+        typeof value.description === 'string' &&
+        (value.ref_ph === null || typeof value.ref_ph === 'string') &&
+        (value.hyp_ph === null || typeof value.hyp_ph === 'string') &&
+        (value.ref_idx === null || typeof value.ref_idx === 'number')
+    );
+}
+
+function isAnalysisResult(value: unknown): value is AnalysisResult {
+    if (!isRecord(value)) return false;
+    return (
+        typeof value.score === 'number' &&
+        typeof value.matches === 'number' &&
+        typeof value.total_ref === 'number' &&
+        Array.isArray(value.errors) &&
+        value.errors.every(isAnalysisError)
+    );
 }
 
 function getScoreSummary(score: number) {
@@ -457,6 +482,8 @@ export default function Studio() {
         if (!audioBlob || !selectedShloka) return;
 
         setIsAnalyzing(true);
+        setAudioError(null);
+        setResults(null);
         const formData = new FormData();
         formData.append('audio', audioBlob);
         formData.append('shloka_text', selectedShloka.text);
@@ -467,11 +494,33 @@ export default function Studio() {
                 method: 'POST',
                 body: formData,
             });
-            const data = await response.json();
-            const score = data.score ?? data.analysis?.score ?? 0;
+            const data: unknown = await response.json();
+            if (!response.ok) {
+                const message =
+                    isRecord(data) && typeof data.error === 'string'
+                        ? data.error
+                        : isRecord(data) && typeof data.detail === 'string'
+                            ? data.detail
+                            : `Analysis request failed (${response.status}).`;
+                throw new Error(message);
+            }
+            if (!isRecord(data)) {
+                throw new Error('The analysis server returned an invalid response.');
+            }
+            if (typeof data.error === 'string') {
+                throw new Error(data.error);
+            }
+
+            const analysis = data.analysis;
+            if (!isAnalysisResult(analysis)) {
+                throw new Error('The analysis server returned incomplete results. Check the backend and try again.');
+            }
+
+            const score = typeof data.score === 'number' ? data.score : analysis.score;
             setResults({
-                ...data,
                 score,
+                analysis,
+                ...(typeof data.transcript === 'string' ? { transcript: data.transcript } : {}),
             });
             if (selectedShloka) {
                 const priorBest = getPersonalBest(selectedShloka.id);
@@ -485,7 +534,11 @@ export default function Studio() {
             }
         } catch (err) {
             console.error("Analysis failed:", err);
-            setAudioError("Failed to connect to the analysis server. Please ensure the backend is running.");
+            setAudioError(
+                err instanceof Error
+                    ? `Analysis failed: ${err.message}`
+                    : 'Analysis failed. Please ensure the backend is running and try again.'
+            );
         } finally {
             setIsAnalyzing(false);
         }
@@ -733,7 +786,7 @@ export default function Studio() {
                         description,
                         readableExpected,
                         readableHeard,
-                        String(error.ref_idx + 1),
+                        error.ref_idx === null ? '-' : String(error.ref_idx + 1),
                     ];
 
                     let cellX = marginX;
@@ -1498,7 +1551,11 @@ export default function Studio() {
                                                                             <span className="text-[10px] font-bold uppercase tracking-tight text-white/30">Heard</span>
                                                                             <span className="text-sm font-mono text-red-400">&quot;{err.hyp_ph || "(silence)"}&quot;</span>
                                                                         </div>
-                                                                        <p className="mt-2 text-[10px] uppercase tracking-widest text-white/20">At position {err.ref_idx + 1}</p>
+                                                                        {err.ref_idx === null ? (
+                                                                            <p className="mt-2 text-[10px] uppercase tracking-widest text-white/20">Extra sound, not in reference</p>
+                                                                        ) : (
+                                                                            <p className="mt-2 text-[10px] uppercase tracking-widest text-white/20">At position {err.ref_idx + 1}</p>
+                                                                        )}
                                                                     </div>
                                                                 </div>
                                                             ))
